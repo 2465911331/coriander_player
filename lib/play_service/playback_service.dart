@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:coriander_player/app_settings.dart';
 import 'package:coriander_player/lifecycle_trace.dart';
 import 'package:coriander_player/play_service/playback_session.dart';
+import 'package:coriander_player/play_service/listening_history.dart';
+import 'package:coriander_player/play_service/queue_edit.dart';
 import 'package:coriander_player/play_service/loudness_service.dart';
 import 'package:coriander_player/src/bass/gapless_mixer.dart';
 import 'package:path/path.dart' as path;
@@ -48,6 +50,10 @@ class PlaybackService extends ChangeNotifier {
   bool _restoreAttempted = false;
   Timer? _sessionSaveTimer;
   Timer? _sessionCheckpoint;
+  final history = ListeningHistory(() async => (await getAppDataDir()).path);
+  final _listeningClock = Stopwatch();
+  Timer? _listeningTimer;
+  bool _countListening = false;
   final _sessionStore = PlaybackSessionStore(
     () async => (await getAppDataDir()).path,
   );
@@ -56,10 +62,14 @@ class PlaybackService extends ChangeNotifier {
     _transitionSub = _player.trackTransitions.listen(_onGaplessTransition);
     LoudnessService.instance.addListener(_applyNormalization);
     _playerStateStreamSub = playerStateStream.listen((event) {
+      _checkpointListening();
+      _countListening = event == PlayerState.playing;
       if (event == PlayerState.completed) {
         _autoNextAudio();
       }
     });
+    _listeningTimer = Timer.periodic(
+        const Duration(seconds: 1), (_) => _checkpointListening());
 
     _smtcEventStreamSub = _smtc.subscribeToControlEvents().listen((event) {
       if (_closing) return;
@@ -159,9 +169,11 @@ class PlaybackService extends ChangeNotifier {
   /// 5. 播放
   /// 6. 通知并更新主题色
   bool _loadAndPlay(int audioIndex, List<Audio> playlist,
-      {bool autoPlay = true, double resumePosition = 0}) {
+      {bool autoPlay = true, double resumePosition = 0, bool newVisit = true}) {
     try {
       if (audioIndex < 0 || audioIndex >= playlist.length) return false;
+      _checkpointListening();
+      _countListening = false;
       _lastSmtcSecond = null;
       final audio = playlist[audioIndex];
       _player.gaplessEnabled = AppSettings.instance.gaplessPlayback;
@@ -170,6 +182,9 @@ class PlaybackService extends ChangeNotifier {
           normalizationGain: LoudnessService.instance.gainFor(audio));
       _playlistIndex = audioIndex;
       nowPlaying = audio;
+      if (newVisit) {
+        history.selectTrack(Map<String, dynamic>.from(audio.toMap()));
+      }
       setVolumeDsp(AppPreference.instance.playbackPref.volumeDsp);
 
       // Never start the output device just to restore a paused session.
@@ -183,6 +198,7 @@ class PlaybackService extends ChangeNotifier {
       playService.lyricService.updateLyric();
 
       if (autoPlay) _player.start();
+      _countListening = autoPlay;
       notifyListeners();
       ThemeProvider.instance.applyThemeFromAudio(nowPlaying!);
 
@@ -219,20 +235,21 @@ class PlaybackService extends ChangeNotifier {
   }
 
   /// 播放playlist[audioIndex]并设置播放列表为playlist
-  void play(int audioIndex, List<Audio> playlist) {
+  bool play(int audioIndex, List<Audio> playlist) {
+    if (audioIndex < 0 || audioIndex >= playlist.length) return false;
+    final queue = List<Audio>.from(playlist);
+    var target = audioIndex;
     if (shuffle.value) {
-      this.playlist.value = List.from(playlist);
-      final willPlay = this.playlist.value.removeAt(audioIndex);
-      this.playlist.value.shuffle();
-      this.playlist.value.insert(0, willPlay);
-      _playlistBackup = List.from(playlist);
-      _loadAndPlay(0, this.playlist.value);
-    } else {
-      _loadAndPlay(audioIndex, playlist);
-      this.playlist.value = List.from(playlist);
-      _playlistBackup = List.from(playlist);
+      final willPlay = queue.removeAt(audioIndex);
+      queue.shuffle();
+      queue.insert(0, willPlay);
+      target = 0;
     }
+    if (!_loadAndPlay(target, queue)) return false;
+    this.playlist.value = queue;
+    _playlistBackup = List.from(playlist);
     _scheduleSessionSave();
+    return true;
   }
 
   void shuffleAndPlay(List<Audio> audios) {
@@ -247,12 +264,34 @@ class PlaybackService extends ChangeNotifier {
 
   /// 下一首播放
   void addToNext(Audio audio) {
-    if (_playlistIndex != null) {
-      final updated = List<Audio>.from(playlist.value);
-      updated.insert(_playlistIndex! + 1, audio);
-      playlist.value = updated;
-      _playlistBackup = List.from(playlist.value);
+    final leaveSingleLoop = playMode.value == PlayMode.singleLoop;
+    if (leaveSingleLoop) setPlayMode(PlayMode.loop);
+    final message =
+        '已安排下一首：${audio.title}${leaveSingleLoop ? '（已切换为列表循环）' : ''}';
+    if (playlist.value.isEmpty || _playlistIndex == null) {
+      play(0, [audio]);
+      showTextOnSnackBar(message);
+      return;
     }
+    final edit =
+        insertQueueNext(playlist.value, _playlistIndex!, audio, (a) => a.path);
+    _applyQueueEdit(edit);
+    showTextOnSnackBar(message);
+  }
+
+  void reorderQueue(int from, int to) {
+    if (_playlistIndex == null) return;
+    _applyQueueEdit(moveQueueItem(playlist.value, _playlistIndex!, from, to));
+  }
+
+  void _applyQueueEdit(QueueEdit<Audio> edit) {
+    _playlistIndex = edit.current;
+    _player.reindexCurrentTrack(edit.current);
+    _playlistBackup = List.from(edit.items);
+    playlist.value = edit.items;
+    _prepareNext();
+    _scheduleSessionSave();
+    notifyListeners();
   }
 
   void useShuffle(bool flag) {
@@ -260,16 +299,19 @@ class PlaybackService extends ChangeNotifier {
     if (flag == shuffle.value) return;
 
     if (flag) {
-      playlist.value.shuffle();
-      playlist.value.remove(nowPlaying!);
-      playlist.value.insert(0, nowPlaying!);
+      final shuffled = List<Audio>.from(playlist.value);
+      shuffled.removeAt(playlistIndex);
+      shuffled.shuffle();
+      shuffled.insert(0, nowPlaying!);
       _playlistIndex = 0;
+      playlist.value = shuffled;
       shuffle.value = true;
     } else {
       playlist.value = List.from(_playlistBackup);
       _playlistIndex = playlist.value.indexOf(nowPlaying!);
       shuffle.value = false;
     }
+    _player.reindexCurrentTrack(playlistIndex);
     _scheduleSessionSave();
     _schedulePrepareNext();
   }
@@ -331,7 +373,7 @@ class PlaybackService extends ChangeNotifier {
       final wasPlaying = playerState == PlayerState.playing;
       final at = position;
       _loadAndPlay(_playlistIndex!, playlist.value,
-          autoPlay: wasPlaying, resumePosition: at);
+          autoPlay: wasPlaying, resumePosition: at, newVisit: false);
     } else {
       _applyNormalization();
     }
@@ -340,8 +382,10 @@ class PlaybackService extends ChangeNotifier {
 
   void _onGaplessTransition(int index) {
     if (_closing || index < 0 || index >= playlist.value.length) return;
+    _checkpointListening();
     _playlistIndex = index;
     nowPlaying = playlist.value[index];
+    history.selectTrack(Map<String, dynamic>.from(nowPlaying!.toMap()));
     _lastSmtcSecond = null;
     _player.acknowledgeTransition(nowPlaying!.path);
     _applyNormalization();
@@ -421,6 +465,8 @@ class PlaybackService extends ChangeNotifier {
   /// 暂停
   void pause() {
     try {
+      _checkpointListening();
+      _countListening = false;
       _player.pause();
       _smtc.updateState(state: SMTCState.paused);
       playService.desktopLyricService.canSendMessage.then((canSend) {
@@ -438,7 +484,9 @@ class PlaybackService extends ChangeNotifier {
   /// 恢复播放
   void start() {
     try {
+      _checkpointListening();
       _player.start();
+      _countListening = playerState == PlayerState.playing;
       _smtc.updateState(state: SMTCState.playing);
       playService.desktopLyricService.canSendMessage.then((canSend) {
         if (!canSend) return;
@@ -456,6 +504,7 @@ class PlaybackService extends ChangeNotifier {
   void playAgain() => _nextAudio_singleLoop();
 
   void seek(double position) {
+    _checkpointListening();
     _lastSmtcSecond = null;
     _player.seek(position);
     playService.lyricService.findCurrLyricLine();
@@ -537,6 +586,12 @@ class PlaybackService extends ChangeNotifier {
   }
 
   Future<void> close() async {
+    _checkpointListening();
+    _countListening = false;
+    _listeningTimer?.cancel();
+    _listeningClock.stop();
+    await history.flush();
+    history.dispose();
     _closing = true;
     _sessionCheckpoint?.cancel();
     _sessionSaveTimer?.cancel();
@@ -558,5 +613,13 @@ class PlaybackService extends ChangeNotifier {
     LifecycleTrace.record('free BASS');
     _player.free();
     LifecycleTrace.record('playback closed');
+  }
+
+  void _checkpointListening() {
+    if (_closing) return;
+    final elapsed = _listeningClock.elapsed;
+    _listeningClock.reset();
+    _listeningClock.start();
+    if (_countListening && nowPlaying != null) history.addListening(elapsed);
   }
 }

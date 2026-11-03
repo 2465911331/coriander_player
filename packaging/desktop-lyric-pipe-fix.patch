@@ -1,0 +1,62 @@
+diff --git a/lib/component/action_row.dart b/lib/component/action_row.dart
+index 49f9462..f17866c 100644
+--- a/lib/component/action_row.dart
++++ b/lib/component/action_row.dart
+@@ -41,7 +41,7 @@ class ActionRow extends StatelessWidget {
+                       win32.WINDOW_EX_STYLE.WS_EX_TRANSPARENT,
+                 );
+ 
+-                stdout.write(
++                stdout.writeln(
+                   const ControlEventMessage(ControlEvent.lock)
+                       .buildMessageJson(),
+                 );
+@@ -68,7 +68,7 @@ class ActionRow extends StatelessWidget {
+             spacer,
+             IconButton(
+               onPressed: () {
+-                stdout.write(
++                stdout.writeln(
+                   const ControlEventMessage(ControlEvent.previousAudio)
+                       .buildMessageJson(),
+                 );
+@@ -81,7 +81,7 @@ class ActionRow extends StatelessWidget {
+               valueListenable: DesktopLyricController.instance.isPlaying,
+               builder: (context, isPlaying, _) => IconButton(
+                 onPressed: () {
+-                  stdout.write(
++                  stdout.writeln(
+                     ControlEventMessage(
+                       isPlaying ? ControlEvent.pause : ControlEvent.start,
+                     ).buildMessageJson(),
+@@ -94,7 +94,7 @@ class ActionRow extends StatelessWidget {
+             spacer,
+             IconButton(
+               onPressed: () {
+-                stdout.write(
++                stdout.writeln(
+                   const ControlEventMessage(ControlEvent.nextAudio)
+                       .buildMessageJson(),
+                 );
+@@ -107,7 +107,7 @@ class ActionRow extends StatelessWidget {
+             spacer,
+             IconButton(
+               onPressed: () {
+-                stdout.write(
++                stdout.writeln(
+                   const ControlEventMessage(ControlEvent.close)
+                       .buildMessageJson(),
+                 );
+diff --git a/lib/desktop_lyric_controller.dart b/lib/desktop_lyric_controller.dart
+index fba9a75..232fd11 100644
+--- a/lib/desktop_lyric_controller.dart
++++ b/lib/desktop_lyric_controller.dart
+@@ -57,7 +57,7 @@ class DesktopLyricController {
+   }
+ 
+   DesktopLyricController._() {
+-    stdin.transform(utf8.decoder).listen((event) {
++    stdin.transform(utf8.decoder).transform(const LineSplitter()).listen((event) {
+       try {
+         final Map messageMap = json.decode(event);
+         final String type = messageMap["type"];

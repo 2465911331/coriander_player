@@ -15,6 +15,8 @@ const String FOLDER_DETAIL_PAGE = "/folders/detail";
 const String PLAYLISTS_PAGE = "/playlists";
 const String PLAYLIST_DETAIL_PAGE = "/playlists/detail";
 
+const String HISTORY_PAGE = "/history";
+
 const String SEARCH_PAGE = "/search";
 const String SEARCH_RESULT_PAGE = "/search/result";
 

@@ -27,6 +27,23 @@ Flutter 构建会通过项目已有的 Cargokit 集成构建 Rust 库，并编�
 
 桌面歌词是独立应用。应另行构建 [Ferry-200/desktop_lyric](https://github.com/Ferry-200/desktop_lyric)，使用 pubspec.yaml 固定的提交 536be8df55c80a7fdf7cc20f603d3fc76a732821，将其完整构建输出放入主程序目录的 desktop_lyric 文件夹。保留对应的许可证、官方图标及所需 VC++ 运行库。
 
+### 桌面歌词控制修复（1.5.7 修复包）
+
+在上述 desktop_lyric 提交上应用 [管道通信补丁](../packaging/desktop-lyric-pipe-fix.patch)，再重新编译，不能沿用旧安装包中的组件。旧组件使用不带换行的指令，主程序的按行读取会一直等待，导致上一首、播放/暂停、下一首、关闭均不响应；补丁同时修复接收端处理消息拆分和合并的问题。
+
+在 desktop_lyric 目录中运行（将 `<播放器源码目录>` 替换为本仓库的绝对路径）：
+
+```powershell
+git apply "<播放器源码目录>/packaging/desktop-lyric-pipe-fix.patch"
+New-Item -ItemType Directory -Force test
+Copy-Item "<播放器源码目录>/packaging/desktop_lyric_control_test.dart" test/control_pipe_test.dart
+flutter pub get
+flutter test test/control_pipe_test.dart
+flutter build windows --release
+```
+
+将完整 Release 输出覆盖到安装包暂存目录的 desktop_lyric 文件夹，核对所有构建文件的 SHA256 一致后再编译安装器。保持主程序版本 1.5.7、稳定 AppId 不变，修复包文件名添加 `-lyrics-fix`，避免与原发布文件混淆。
+
 本次已发布的 EXE 已包含运行所需组件，普通用户无需搭建上述环境。
 
 ## 检查
@@ -43,3 +60,7 @@ flutter test
 ## 安装器
 
 见 [packaging/README.md](../packaging/README.md)。原项目说明保存在 [upstream-readme.md](upstream-readme.md)。
+
+## 1.5.8 验证与 MCP
+
+1.5.8 共138项自动测试通过，静态检查0错误0警告；保留信息级风格提示。MCP 协议、权限及业务测试和官方 SDK 互通方式见 [AI Agent 接入说明](ai-agent-mcp.md)。发布安装包包含修复后的完整桌面歌词组件及 stdio 桥接脚本，未执行本版覆盖安装实测。

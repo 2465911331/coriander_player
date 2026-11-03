@@ -48,7 +48,7 @@ Future<Directory> getAppDataDir() async {
 
 class AppSettings {
   static final github = GitHub();
-  static const String version = "1.5.7";
+  static const String version = "1.5.8";
   final appearance = AppearancePreferences();
   bool gaplessPlayback = true;
   NormalizationMode normalizationMode = NormalizationMode.off;

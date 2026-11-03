@@ -57,6 +57,11 @@ class GaplessMixer {
       : (timelinePosition - _active.start + _active.offset)
           .clamp(0, _active.duration);
   int get token => _active.track.token;
+  void reindexCurrent(int token) {
+    if (_segments.isEmpty) return;
+    final track = _active.track;
+    _active.track = GaplessTrack(track.path, token, gain: track.gain);
+  }
   List<GaplessTrack> get pending =>
       _segments.skip(_current + 1).map((s) => s.track).toList();
 

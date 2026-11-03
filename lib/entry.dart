@@ -1,3 +1,4 @@
+import 'package:coriander_player/page/listening_history_page.dart';
 import 'package:coriander_player/app_design.dart';
 import 'package:coriander_player/hotkeys_helper.dart';
 import 'package:coriander_player/appearance.dart';
@@ -200,6 +201,11 @@ class Entry extends StatelessWidget {
               ),
             ],
           ),
+
+          GoRoute(
+              path: app_paths.HISTORY_PAGE,
+              pageBuilder: (context, state) =>
+                  const SlideTransitionPage(child: ListeningHistoryPage())),
 
           /// search page
           GoRoute(

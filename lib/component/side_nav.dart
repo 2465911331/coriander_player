@@ -20,6 +20,7 @@ final destinations = <DestinationDesc>[
   DestinationDesc(Symbols.album, "专辑", app_paths.ALBUMS_PAGE),
   DestinationDesc(Symbols.folder, "文件夹", app_paths.FOLDERS_PAGE),
   DestinationDesc(Symbols.list, "歌单", app_paths.PLAYLISTS_PAGE),
+  DestinationDesc(Icons.history_rounded, "听歌记录", app_paths.HISTORY_PAGE),
   DestinationDesc(Symbols.search, "搜索", app_paths.SEARCH_PAGE),
   DestinationDesc(Symbols.settings, "设置", app_paths.SETTINGS_PAGE),
 ];

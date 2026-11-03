@@ -1,3 +1,4 @@
+import 'package:coriander_player/mcp/agent_access.dart';
 import 'package:coriander_player/play_service/waveform_service.dart';
 import 'package:coriander_player/appearance.dart';
 import 'dart:io';
@@ -52,6 +53,7 @@ Future<void> initWindow() async {
       await PlayService.savePlaybackIfInitialized();
     },
     onExit: () async {
+      await AgentAccess.instance.close();
       LifecycleTrace.record('save playback session');
       await PlayService.savePlaybackIfInitialized();
       LifecycleTrace.record('save playlists');
@@ -132,6 +134,7 @@ Future<void> main() async {
 
   await Future.wait([readPlaylists(), readLyricSources()]);
   await LoudnessService.instance.init();
+  await AgentAccess.instance.initialize();
   await initWindow();
 
   runApp(Entry(welcome: welcome));

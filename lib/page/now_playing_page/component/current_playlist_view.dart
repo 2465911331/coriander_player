@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:coriander_player/play_service/play_service.dart';
 import 'package:coriander_player/src/bass/bass_player.dart';
 import 'package:coriander_player/app_design.dart';
-import 'package:coriander_player/component/song_list_item.dart';
-import 'package:coriander_player/component/library_card.dart';
+import 'package:coriander_player/component/reorderable_queue.dart';
 
 class CurrentPlaylistView extends StatefulWidget {
   const CurrentPlaylistView({super.key, this.showHeader = true});
@@ -64,30 +63,15 @@ class _CurrentPlaylistViewState extends State<CurrentPlaylistView> {
                         Expanded(
                             child: playback.playlist.value.isEmpty
                                 ? const Center(child: Text('队列还是空的，先选择一首歌曲'))
-                                : ListView.builder(
-                                    key: const PageStorageKey('playback-queue'),
+                                : ReorderableQueue(
                                     controller: controller,
-                                    padding: const EdgeInsets.all(8),
-                                    itemExtent: AppDesign.songExtent(context),
-                                    itemCount: playback.playlist.value.length,
-                                    itemBuilder: (context, index) {
-                                      final audio =
-                                          playback.playlist.value[index];
-                                      final current =
-                                          playback.playlistIndex == index;
-                                      return SongListItem(
-                                          title: audio.title,
-                                          subtitle: audio.artist,
-                                          artwork: LibraryArtwork(
-                                              identity: audio,
-                                              seed: audio.album,
-                                              load: () => audio.cover),
-                                          current: current,
-                                          playing: current &&
-                                              snapshot.data ==
-                                                  PlayerState.playing,
-                                          onTap: () => playback
-                                              .playIndexOfPlaylist(index));
-                                    })),
+                                    items: playback.playlist.value,
+                                    current: playback.playlistIndex,
+                                    playing:
+                                        snapshot.data == PlayerState.playing,
+                                    onPlay: playback.playIndexOfPlaylist,
+                                    onNext: (index) => playback.addToNext(
+                                        playback.playlist.value[index]),
+                                    onReorder: playback.reorderQueue)),
                       ]))));
 }

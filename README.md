@@ -8,7 +8,7 @@
 
 ## 下载与安装
 
-- **[下载 1.5.7 EXE 安装包](https://github.com/2465911331/coriander_player/releases/download/v1.5.7/CorianderPlayer-Setup-1.5.7.exe)**
+- **[下载 1.5.8 EXE 安装包](https://github.com/2465911331/coriander_player/releases/download/v1.5.8/CorianderPlayer-Setup-1.5.8.exe)**
 - [查看全部发行版本](https://github.com/2465911331/coriander_player/releases)
 - Windows 10/11，64 位。
 - 支持覆盖安装，无需先卸载；沿用原安装目录并保留音乐库、歌单、设置及播放记录。安装器会先请求目标目录中的旧播放器正常退出。
@@ -16,12 +16,20 @@
 安装包 SHA256：
 
 ```text
-9c7bd9b2a2f727984c4beb6e5036e015ada47a29d95bef1ab143d87cb0288e82
+58f3ea42ce437afabd309f5140cab697388f0846712eb750b4c56aa9f7e3eba3
 ```
 
 ![1.5.7 音乐库与播放队列](docs/images/v1.5.7-library.png)
 
-## 1.5.7 更新
+## 1.5.8 更新
+
+- 新增 [AI Agent / MCP 本机接入](docs/ai-agent-mcp.md)，提供16个工具：搜索音乐，查询播放、队列、歌单和听歌记录，以及播放控制、队列编辑、创建和添加歌单。
+- 支持 Streamable HTTP 和 stdio；设置中复制连接配置，默认关闭服务，查询与控制权限分开授权，随机密钥认证。
+- 新增本地听歌记录、累计时长与最常播放统计；右键歌曲可安排下一首，播放队列可拖动排序。
+- 修复桌面歌词上一首、播放/暂停、下一首、关闭按钮的管道通信问题，安装包包含完整修复组件。
+- 继续支持覆盖安装。MCP 当前仅支持本机连接，未上架 ChatGPT 插件商店。
+
+## 1.5.7 的界面基础
 
 - 独立底部播放区，不遮挡内容；加入上一首、下一首和队列入口。
 - 统一 Material Design 3 的主题表面、文字层级、圆角、播放/暂停与键盘焦点提示。
@@ -57,7 +65,7 @@
 
 源代码与该版本安装包一起公开。[编译说明](docs/build-windows.md) 包含 Flutter、Rust、原生库与安装器准备方式；[打包说明](packaging/README.md) 保留本版使用的稳定安装标识和覆盖升级逻辑。
 
-本版 107 项自动测试通过；静态检查无错误、无警告。已在隔离目录实测 1.5.6 → 1.5.7 覆盖升级及数据保留。
+本版138项自动测试通过；静态检查无错误、无警告。官方 Python MCP SDK 验证了 HTTP 和 stdio 连接，并对已安装的1.5.8实测搜索、查询、暂停/继续、音量及创建歌单。未实测本版覆盖安装；沿用既有安装逻辑。
 
 当前安装版的“检查更新”仍查询上游发行信息。本分支的新版本请以[本仓库 Releases](https://github.com/2465911331/coriander_player/releases)为准；问题反馈请使用[本仓库 Issues](https://github.com/2465911331/coriander_player/issues)。
 

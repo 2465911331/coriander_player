@@ -1,3 +1,4 @@
+import 'package:coriander_player/page/settings_page/agent_settings.dart';
 import 'package:coriander_player/page/settings_page/appearance_settings.dart';
 import 'package:coriander_player/page/page_scaffold.dart';
 import 'package:coriander_player/page/settings_page/artist_separator_editor.dart';
@@ -12,7 +13,7 @@ class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
   @override
   Widget build(BuildContext context) => const DefaultTabController(
-      length: 5,
+      length: 6,
       child: PageScaffold(
           title: '设置',
           actions: [],
@@ -22,6 +23,7 @@ class SettingsPage extends StatelessWidget {
               Tab(text: '声音'),
               Tab(text: '音乐库'),
               Tab(text: '外观与动效'),
+              Tab(text: 'AI Agent'),
               Tab(text: '关于')
             ]),
             SizedBox(height: 16),
@@ -44,6 +46,7 @@ class SettingsPage extends StatelessWidget {
                 ThemeModeControl(),
                 SelectFontCombobox()
               ]),
+              _SettingsSection(storage: 'agent', children: [AgentSettings()]),
               _SettingsSection(
                   storage: 'about',
                   children: [CheckForUpdate(), CreateIssueTile()]),

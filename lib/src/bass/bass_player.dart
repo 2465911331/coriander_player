@@ -460,6 +460,8 @@ class BassPlayer {
     _fPath = filePath;
   }
 
+  void reindexCurrentTrack(int index) => _gapless?.reindexCurrent(index);
+
   void _bassWasapiInit() {
     if (_bassWasapi.BASS_WASAPI_Init(
           -1,

@@ -117,6 +117,30 @@ void main(List<String> args) {
     check(seek.length == expected.length - 4800 * 2,
         'Seek offset duration differs');
     print('PASS repeat queue and seek into a track');
+    final reindexed = GaplessMixer(bass, mix, extras, decodeOutput: true);
+    try {
+      reindexed.append(GaplessTrack(a, 0));
+      reindexed.append(GaplessTrack(c, 7));
+      final before = reindexed.position;
+      reindexed.reindexCurrent(4);
+      check(reindexed.token == 4, 'Queue edit did not update active token');
+      check(
+          reindexed.position == before, 'Queue edit changed playback position');
+      check(reindexed.pending.single.token == 7,
+          'Queue edit changed pending identity');
+      int? transition;
+      while (true) {
+        final count = extras.data(reindexed.handle, buffer.cast(), 8192 * 4);
+        if (count == 0xffffffff || count == 0) break;
+        transition = reindexed.poll() ?? transition;
+      }
+      check(
+          transition == 7, 'Queue edit caused an incorrect gapless transition');
+      print(
+          'PASS queue reindex preserves position and correct gapless next track');
+    } finally {
+      reindexed.close();
+    }
     final mixedA = path.join(fixtures.path, 'rate-a.wav');
     final mixedB = path.join(fixtures.path, 'rate-b.wav');
     writeWave(mixedA, 44100, .4, (_) => .25);
